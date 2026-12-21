@@ -1,18 +1,19 @@
 {
   "name": "karabiner",
   "version": "1.0.0",
-  "main": "index.js",
+  "type": "module",
   "author": "Max Stoiber <contact@mxstbr.com>",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^18.7.19",
-    "nodemon": "^2.0.20",
-    "prettier": "^2.7.1",
-    "tsm": "^2.2.2"
+    "prettier": "^2.7.1"
   },
   "scripts": {
-    "build": "NODE_OPTIONS=\"--no-warnings\" node node_modules/tsm/bin.js rules.ts",
-    "gui": "node server.js",
-    "watch": "nodemon --exec yarn build -e ts"
+    "build": "NODE_OPTIONS=\"--no-warnings\" node rules.ts",
+    "gui": "NODE_OPTIONS=\"--no-warnings\" node server.js",
+    "watch": "NODE_OPTIONS=\"--no-warnings\" node --watch-path=mappings.json --watch-path=rules.ts --watch-path=utils.ts --watch-path=types.ts --watch-path=mappings-schema.ts rules.ts",
+    "test": "NODE_OPTIONS=\"--no-warnings\" node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write rules.ts utils.ts types.ts mappings-schema.ts server.js 'gui/*.{html,css,js}' 'tests/*.ts' README.md"
   }
 }

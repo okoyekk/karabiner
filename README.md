@@ -1,52 +1,56 @@
-# @mxstbr's Karabiner Elements configuration
+# Karabiner configuration
 
-If you like TypeScript and want your Karabiner configuration maintainable & type-safe, you probably want to use the custom configuration DSL / generator I created in `rules.ts` and `utils.ts`!
+My [Karabiner-Elements](https://karabiner-elements.pqrs.org/) setup, forked from [@mxstbr/karabiner](https://github.com/mxstbr/karabiner).
 
-> “This repo is incredible - thanks so much for putting it together! I always avoided Karabiner mostly because of its complicated configuration. **Your project makes it so much easier to work with and so much more powerful. I'm geeking out on how much faster I'm going to be now.**”
->
-> — @jhanstra ([source](https://github.com/mxstbr/karabiner/pull/4))
+Shortcuts live in [mappings.json](./mappings.json) and compile into `karabiner.json` with a small local web UI for editing them.
 
-Watch the video about this repo:
+## Files
 
-[<img width="772" alt="CleanShot 2024-04-17 at 17 47 16@2x" src="https://github.com/mxstbr/karabiner/assets/7525670/c8565c48-10ad-4479-b690-ddc35d1ca8ce">](https://www.youtube.com/watch?v=j4b_uQX3Vu0)
+- [mappings.json](./mappings.json) holds your Hyper key shortcuts and sublayers.
+- [mappings-schema.ts](./mappings-schema.ts) defines allowed key codes, ordering, and validation, shared by the compiler, server, and web UI.
+- [rules.ts](./rules.ts) and [utils.ts](./utils.ts) compile `mappings.json` plus the base rules (Caps Lock to Hyper, Escape remaps, Keychron K6 `home` to play/pause) into `karabiner.json`, keeping other Karabiner-managed profiles, devices, and `virtual_hid_keyboard` settings intact.
+- [server.js](./server.js) and [gui/](./gui/) serve a localhost-only editor at `http://127.0.0.1:3000` with keycap previews, app and key code autocomplete, keystroke recording, and atomic saves.
 
-Watch my interview with Raycast for a deeper dive into how I connect this with Raycast as my personal productivity system:
+## Default shortcuts
 
-[![](https://github.com/mxstbr/karabiner/assets/7525670/f974cee3-ac92-4f80-8bf7-9efdf81f78b5)](https://www.youtube.com/watch?v=m5MDv9qwhU8)
+Base rules:
 
-You probably don't want to use my exact configuration, as it's optimized for my personal style & usage. Best way to go about using this if you want to? Probably delete all the sublayers in `rules.ts` and add your own based on your own needs!
+- Hold Caps Lock for Hyper (tapping it toggles Caps Lock as usual)
+- `Shift + Esc` sends `~`
+- `Cmd + Esc` sends ``Cmd + ` `` (next window)
+- `Cmd + Shift + Esc` sends `Cmd + ~` (previous window)
+- Keychron K6 `Home` sends play/pause
 
-## Installation
+Hyper layers in `mappings.json`:
 
-1. Install & start [Karabiner Elements](https://karabiner-elements.pqrs.org/)
-1. Clone this repository
-1. Delete the default `~/.config/karabiner` folder
-1. Create a symlink with `ln -s ~/github/mxstbr/karabiner ~/.config` (where `~/github/mxstbr/karabiner` is your local path to where you cloned the repository)
-1. [Restart karabiner_console_user_server](https://karabiner-elements.pqrs.org/docs/manual/misc/configuration-file-path/) with
-```
-launchctl stop gui/`id -u`/org.pqrs.karabiner.karabiner_console_user_server
-launchctl start gui/`id -u`/org.pqrs.karabiner.karabiner_console_user_server
-```
+- Base (`Hyper + key`): `Space` opens Google, `J/K/I/L` act as arrow keys, `B/N/M` trigger Homerow (`⌃⌘B`, `⌃⌘N`, `⌃⌘M`).
+- Apps (`Hyper + A + key`): launches Chrome, Safari, Discord, iTerm, VS Code, Obsidian, and other apps.
+- Sites (`Hyper + S + key`): opens Reddit, ChatGPT, Gemini, Claude, and Monkeytype.
+- Shell (`Hyper + X + key`): runs shell commands.
 
-## Development
+## Setup
 
-```
-yarn install
-```
+1. Install and start [Karabiner-Elements](https://karabiner-elements.pqrs.org/).
+2. Clone or symlink this repo at `~/.config/karabiner`.
+3. Run `yarn run build` to generate `karabiner.json`.
+4. If Karabiner ignores the symlinked config, restart `karabiner_console_user_server`:
+   ```bash
+   launchctl stop gui/$(id -u)/org.pqrs.karabiner.karabiner_console_user_server
+   launchctl start gui/$(id -u)/org.pqrs.karabiner.karabiner_console_user_server
+   ```
 
-to install the dependencies. (one-time only)
+Requires Node.js 24+ (or 22.18+ with native TypeScript execution). Run `yarn install` only if you need Prettier.
 
-```
-yarn run build
-```
+## Commands
 
-builds the `karabiner.json` from the `rules.ts`.
-
-```
-yarn run watch
-```
-
-watches the TypeScript files and rebuilds whenever they change.
+| Command | What it does |
+| --- | --- |
+| `yarn run gui` | Starts the editor at `http://127.0.0.1:3000` |
+| `yarn run build` | Validates `mappings.json` and writes `karabiner.json` |
+| `yarn run watch` | Rebuilds `karabiner.json` when `mappings.json` or `.ts` files change |
+| `yarn run test` | Runs tests with `node:test` |
+| `yarn run typecheck` | Runs `tsc --noEmit` |
+| `yarn run format` | Formats source files with Prettier |
 
 ## License
 

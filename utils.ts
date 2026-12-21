@@ -1,4 +1,4 @@
-import { To, KeyCode, Manipulator, KarabinerRules } from "./types";
+import type { To, KeyCode, Manipulator, KarabinerRules } from "./types.ts";
 
 /**
  * Custom way to describe a command in a layer
@@ -8,15 +8,22 @@ export interface LayerCommand {
   description?: string;
 }
 
-type HyperKeySublayer = {
+export type HyperKeySublayer = {
   // The ? is necessary, otherwise we'd have to define something for _every_ key code
   [key_code in KeyCode]?: LayerCommand;
 };
 
 /**
+ * Escape a string for safe inclusion as a single POSIX shell argument.
+ */
+export function escapeShellArg(arg: string): string {
+  return `'${arg.replace(/'/g, "'\\''")}'`;
+}
+
+/**
  * Create a Hyper Key sublayer, where every command is prefixed with a key
- * e.g. Hyper + O ("Open") is the "open applications" layer, I can press
- * e.g. Hyper + O + G ("Google Chrome") to open Chrome
+ * e.g. Hyper + A ("App") is the "open applications" layer, I can press
+ * e.g. Hyper + A + S ("Google Chrome") to open Chrome
  */
 export function createHyperSubLayer(
   sublayer_key: KeyCode,
@@ -56,7 +63,7 @@ export function createHyperSubLayer(
         },
       ],
       // This enables us to press other sublayer keys in the current sublayer
-      // (e.g. Hyper + O > M even though Hyper + M is also a sublayer)
+      // (e.g. Hyper + A > S even though Hyper + S is also a sublayer)
       // basically, only trigger a sublayer if no other sublayer is active
       conditions: [
         ...allSubLayerVariables
@@ -76,9 +83,10 @@ export function createHyperSubLayer(
       ],
     },
     // Define the individual commands that are meant to trigger in the sublayer
-    ...(Object.keys(commands) as (keyof typeof commands)[]).map(
-      (command_key): Manipulator => ({
-        ...commands[command_key],
+    ...(Object.keys(commands) as KeyCode[]).map((command_key): Manipulator => {
+      const command = commands[command_key]!;
+      return {
+        ...command,
         type: "basic" as const,
         from: {
           key_code: command_key,
@@ -94,27 +102,44 @@ export function createHyperSubLayer(
             value: 1,
           },
         ],
-      })
-    ),
+      };
+    }),
   ];
 }
 
+function isLayerCommand(
+  value: HyperKeySublayer | LayerCommand
+): value is LayerCommand {
+  return "to" in value && Array.isArray(value.to);
+}
+
 /**
- * Create all hyper sublayers. This needs to be a single function, as well need to
+ * Create all hyper sublayers. This needs to be a single function, as we need to
  * have all the hyper variable names in order to filter them and make sure only one
- * activates at a time
+ * activates at a time.
  */
 export function createHyperSubLayers(subLayers: {
   [key_code in KeyCode]?: HyperKeySublayer | LayerCommand;
 }): KarabinerRules[] {
-  const allSubLayerVariables = (
-    Object.keys(subLayers) as (keyof typeof subLayers)[]
-  ).map((sublayer_key) => generateSubLayerVariableName(sublayer_key));
+  // Only include actual sublayers — direct commands never set a sublayer variable
+  const allSubLayerVariables = Object.entries(subLayers)
+    .filter(
+      (entry): entry is [KeyCode, HyperKeySublayer] =>
+        entry[1] !== undefined && !isLayerCommand(entry[1])
+    )
+    .map(([sublayer_key]) => generateSubLayerVariableName(sublayer_key));
 
-  return Object.entries(subLayers).map(([key, value]) =>
-    "to" in value
-      ? {
-          description: `Hyper Key + ${key}`,
+  return Object.entries(subLayers).flatMap(([key, value]): KarabinerRules[] => {
+    if (!value) {
+      return [];
+    }
+
+    if (isLayerCommand(value)) {
+      return [
+        {
+          description: value.description
+            ? `Hyper Key + ${key} (${value.description})`
+            : `Hyper Key + ${key}`,
           manipulators: [
             {
               ...value,
@@ -139,26 +164,31 @@ export function createHyperSubLayers(subLayers: {
               ],
             },
           ],
-        }
-      : {
-          description: `Hyper Key sublayer "${key}"`,
-          manipulators: createHyperSubLayer(
-            key as KeyCode,
-            value,
-            allSubLayerVariables
-          ),
-        }
-  );
+        },
+      ];
+    }
+
+    return [
+      {
+        description: `Hyper Key sublayer "${key}"`,
+        manipulators: createHyperSubLayer(
+          key as KeyCode,
+          value,
+          allSubLayerVariables
+        ),
+      },
+    ];
+  });
 }
 
-function generateSubLayerVariableName(key: KeyCode) {
+export function generateSubLayerVariableName(key: KeyCode): string {
   return `hyper_sublayer_${key}`;
 }
 
 function assertNoRecursiveSublayerShortcut(
   sublayer_key: KeyCode,
   commands: HyperKeySublayer
-) {
+): void {
   if (commands[sublayer_key]) {
     throw new Error(
       `Hyper sublayer "${sublayer_key}" cannot define a shortcut on "${sublayer_key}" because that key is reserved to activate the sublayer.`
@@ -167,12 +197,12 @@ function assertNoRecursiveSublayerShortcut(
 }
 
 /**
- * Shortcut for "open" shell command
+ * Shortcut for "open" shell command with safe POSIX shell quoting.
  */
 export function open(...what: string[]): LayerCommand {
   return {
     to: what.map((w) => ({
-      shell_command: `open ${w}`,
+      shell_command: `open ${escapeShellArg(w)}`,
     })),
     description: `Open ${what.join(" & ")}`,
   };
@@ -184,10 +214,10 @@ export function open(...what: string[]): LayerCommand {
  */
 export function shell(
   strings: TemplateStringsArray,
-  ...values: any[]
+  ...values: unknown[]
 ): LayerCommand {
   const commands = strings.reduce((acc, str, i) => {
-    const value = i < values.length ? values[i] : "";
+    const value = i < values.length ? String(values[i]) : "";
     const lines = (str + value)
       .split("\n")
       .filter((line) => line.trim() !== "");
@@ -204,8 +234,16 @@ export function shell(
 }
 
 /**
- * Shortcut for "Open an app" command (of which there are a bunch)
+ * Shortcut for "Open an app" command with safe POSIX shell quoting.
  */
 export function app(name: string): LayerCommand {
-  return open(`-a '${name}.app'`);
+  const appBundle = name.endsWith(".app") ? name : `${name}.app`;
+  return {
+    to: [
+      {
+        shell_command: `open -a ${escapeShellArg(appBundle)}`,
+      },
+    ],
+    description: `Open ${name}`,
+  };
 }

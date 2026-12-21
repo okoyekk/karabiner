@@ -1,3 +1,7 @@
+import type { KeyCode, ModifiersKeys } from "./mappings-schema.ts";
+
+export type { KeyCode, ModifiersKeys };
+
 export interface KarabinerRules {
   description?: string;
   manipulators?: Manipulator[];
@@ -18,32 +22,32 @@ export interface Parameters {
   "basic.simultaneous_threshold_milliseconds"?: number;
 }
 
-type Conditions =
+export type Conditions =
   | FrontMostApplicationCondition
   | DeviceCondition
-  | KeybaordTypeCondition
+  | KeyboardTypeCondition
   | InputSourceCondition
-  | VaribaleCondition
+  | VariableCondition
   | EventChangedCondition;
 
-type FrontMostApplicationCondition = {
+export type FrontMostApplicationCondition = {
   type: "frontmost_application_if" | "frontmost_application_unless";
   bundle_identifiers?: string[];
   file_paths?: string[];
   description?: string;
 };
 
-type DeviceCondition = {
+export type DeviceCondition = {
   type:
-  | "device_if"
-  | "device_unless"
-  | "device_exists_if"
-  | "device_exists_unless";
+    | "device_if"
+    | "device_unless"
+    | "device_exists_if"
+    | "device_exists_unless";
   identifiers: Identifiers;
   description?: string;
 };
 
-interface Identifiers {
+export interface Identifiers {
   vendor_id?: number;
   product_id?: number;
   location_id?: number;
@@ -53,32 +57,32 @@ interface Identifiers {
   is_built_in_keyboard?: boolean;
 }
 
-type KeybaordTypeCondition = {
+export type KeyboardTypeCondition = {
   type: "keyboard_type_if" | "keyboard_type_unless";
   keyboard_types: string[];
   description?: string;
 };
 
-type InputSourceCondition = {
+export type InputSourceCondition = {
   type: "input_source_if" | "input_source_unless";
   input_sources: InputSource[];
   description?: string;
 };
 
-interface InputSource {
+export interface InputSource {
   language?: string;
   input_source_id?: string;
   input_mode_id?: string;
 }
 
-type VaribaleCondition = {
+export type VariableCondition = {
   type: "variable_if" | "variable_unless";
   name: string | number | boolean;
   value: string | number;
   description?: string;
 };
 
-type EventChangedCondition = {
+export type EventChangedCondition = {
   type: "event_changed_if" | "event_changed_unless";
   value: boolean;
   description?: string;
@@ -92,23 +96,6 @@ export interface SimultaneousOptions {
   key_down_order?: "insensitive" | "strict" | "strict_inverse";
   detect_key_down_uninterruptedly?: boolean;
 }
-
-type ModifiersKeys =
-  | "caps_lock"
-  | "left_command"
-  | "left_control"
-  | "left_option"
-  | "left_shift"
-  | "right_command"
-  | "right_control"
-  | "right_option"
-  | "right_shift"
-  | "fn"
-  | "command"
-  | "control"
-  | "option"
-  | "shift"
-  | "any";
 
 export interface From {
   key_code?: KeyCode;
@@ -127,6 +114,7 @@ export interface Modifiers {
  */
 export interface To {
   key_code?: KeyCode;
+  consumer_key_code?: string;
   modifiers?: ModifiersKeys[];
   shell_command?: string;
   set_variable?: {
@@ -149,57 +137,43 @@ export interface MouseKey {
 }
 
 export interface SoftwareFunction {
-  iokit_power_management_sleep_system?: {};
+  iokit_power_management_sleep_system?: Record<string, never>;
 }
 
-// NOTE: Keycodes should be added here once they are used in your layouts/rules.
-export type KeyCode =
-  | "caps_lock"
-  | "left_control"
-  | "left_shift"
-  | "left_command"
-  | "escape"
-  | "spacebar"
-  | "grave_accent_and_tilde"
-  | "up_arrow"
-  | "down_arrow"
-  | "left_arrow"
-  | "right_arrow"
-  | "home"
-  | "play_or_pause"
-  | "a"
-  | "b"
-  | "c"
-  | "d"
-  | "e"
-  | "f"
-  | "g"
-  | "h"
-  | "i"
-  | "j"
-  | "k"
-  | "l"
-  | "m"
-  | "n"
-  | "o"
-  | "p"
-  | "q"
-  | "r"
-  | "s"
-  | "t"
-  | "u"
-  | "v"
-  | "w"
-  | "x"
-  | "y"
-  | "z"
-  | "0"
-  | "1"
-  | "2"
-  | "3"
-  | "4"
-  | "5"
-  | "6"
-  | "7"
-  | "8"
-  | "9";
+export interface SimpleModification {
+  from: {
+    key_code?: KeyCode;
+    consumer_key_code?: string;
+  };
+  to: To[];
+}
+
+export interface KarabinerDevice {
+  disable_built_in_keyboard_if_exists?: boolean;
+  fn_function_keys?: unknown[];
+  identifiers: Identifiers;
+  ignore?: boolean;
+  manipulate_caps_lock_led?: boolean;
+  simple_modifications?: SimpleModification[];
+  [key: string]: unknown;
+}
+
+export interface KarabinerProfile {
+  name: string;
+  complex_modifications: {
+    rules: KarabinerRules[];
+    [key: string]: unknown;
+  };
+  devices?: KarabinerDevice[];
+  virtual_hid_keyboard?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface KarabinerConfig {
+  global: {
+    show_in_menu_bar: boolean;
+    [key: string]: unknown;
+  };
+  profiles: KarabinerProfile[];
+  [key: string]: unknown;
+}
